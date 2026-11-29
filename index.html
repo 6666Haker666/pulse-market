@@ -17,7 +17,7 @@
 <div class="shell">
 <header class="top">
   <div class="brand"><div class="pulse"><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h4l3-8 5 16 3-8h5"/></svg></div><div>PULSE MARKET<small>DIGITAL GOODS STORE</small></div></div>
-  <div class="top-actions"><button class="iconbtn" id="cartOpen" aria-label="Корзина"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3h2l2.2 12.2a2 2 0 0 0 2 1.8h8.9a2 2 0 0 0 2-1.6L22 8H6"/><circle cx="10" cy="21" r="1"/><circle cx="18" cy="21" r="1"/></svg><span class="count" id="cartCount">0</span></button></div>
+  <div class="top-actions"><button class="iconbtn hidden" id="adminOpen" aria-label="Админ-панель">⚙</button><button class="iconbtn" id="cartOpen" aria-label="Корзина"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3h2l2.2 12.2a2 2 0 0 0 2 1.8h8.9a2 2 0 0 0 2-1.6L22 8H6"/><circle cx="10" cy="21" r="1"/><circle cx="18" cy="21" r="1"/></svg><span class="count" id="cartCount">0</span></button></div>
 </header>
 <section class="hero"><div><div class="eyebrow">ONE PLACE · DIGITAL WORLD</div><h1>ТВОЙ ЦИФРОВОЙ<br><span>МАРКЕТ.</span></h1><p>Цифровые товары, игровые сервисы и подписки — в одном месте. Выбирай нужное, добавляй в корзину и оформляй заказ.</p></div><div class="hero-card"><span>НАЧИНАЕМ С TELEGRAM</span><strong>Больше цифровых возможностей. В одном магазине.</strong><span>Новые категории будут появляться постепенно.</span></div></section>
 <div class="search"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="search" type="search" placeholder="Найти товар или услугу..." autocomplete="off"></div>
@@ -35,6 +35,8 @@
 <footer class="footer"><b>PULSE MARKET</b><span>Цифровой магазин · Версия 0.1.0</span><span>Поддержка: скоро</span></footer>
 </div>
 <div class="overlay" id="cartOverlay"><aside class="drawer"><div class="drawer-head"><h2>Корзина</h2><button class="close" id="cartClose">✕</button></div><div id="cartItems"></div><div id="cartBottom" class="hidden"><div class="total"><span>Итого</span><span id="cartTotal">0 ⭐</span></div><button class="checkout" id="checkout">Перейти к оформлению</button></div></aside></div>
+
+<div class="overlay" id="adminOverlay"><aside class="drawer"><div class="drawer-head"><div><h2>Управление</h2><small style="color:#888">PULSE MARKET · OWNER</small></div><button class="close" id="adminClose">✕</button></div><div id="adminStatus" class="note">Загрузка каталога…</div><div id="adminProducts"></div><div class="note"><b>Новый товар</b><div style="display:grid;gap:10px;margin-top:12px"><input id="pTitle" placeholder="Название товара" style="background:#1b1b1b;border:1px solid #444;border-radius:10px;padding:12px;color:white"><select id="pCategory" style="background:#1b1b1b;border:1px solid #444;border-radius:10px;padding:12px;color:white"></select><input id="pPrice" type="number" min="1" step="1" placeholder="Цена в Telegram Stars" style="background:#1b1b1b;border:1px solid #444;border-radius:10px;padding:12px;color:white"><textarea id="pDescription" placeholder="Описание товара" rows="3" style="background:#1b1b1b;border:1px solid #444;border-radius:10px;padding:12px;color:white;resize:vertical"></textarea><label style="display:flex;gap:9px;align-items:center;color:#ddd"><input id="pActive" type="checkbox"> Опубликовать сразу</label><button class="checkout" id="pSave">Сохранить товар</button></div></div></aside></div>
 <div class="toast" id="toast"></div>
 <script>
 const tg=window.Telegram?.WebApp;
@@ -62,6 +64,19 @@ $("#products").addEventListener("click",e=>{const b=e.target.closest("[data-add]
 $("#cartOpen").onclick=()=>$("#cartOverlay").classList.add("show");$("#cartClose").onclick=()=>$("#cartOverlay").classList.remove("show");$("#cartOverlay").addEventListener("click",e=>{if(e.target.id==="cartOverlay")$("#cartOverlay").classList.remove("show")});
 $("#cartItems").addEventListener("click",e=>{const inc=e.target.closest("[data-inc]"),dec=e.target.closest("[data-dec]");if(inc){const id=inc.dataset.inc;cart[id]=(cart[id]||0)+1;save()}if(dec){const id=dec.dataset.dec;cart[id]=(cart[id]||0)-1;if(cart[id]<=0)delete cart[id];save()}});
 $("#checkout").onclick=()=>toast("Оформление заказов подключим после настройки Telegram Stars.");
+
+const ADMIN_API="https://fnmkgpiwzimohubkbnqw.supabase.co/functions/v1/admin-api";
+let adminData=null;
+async function adminCall(payload){const r=await fetch(ADMIN_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...payload,initData:tg?.initData||""})});const d=await r.json();if(!r.ok)throw new Error(d.error||"Ошибка доступа");return d}
+function safeText(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+async function loadAdmin(){try{adminData=await adminCall({action:"list"});$("#adminOpen").classList.remove("hidden");$("#adminStatus").textContent="Доступ подтверждён · роль: "+adminData.role;$("#pCategory").innerHTML=adminData.categories.map(c=>'<option value="'+safeText(c.id)+'">'+safeText(c.title)+'</option>').join("");$("#adminProducts").innerHTML=adminData.products.length?adminData.products.map(p=>'<div class="cart-row"><div><strong>'+safeText(p.title)+'</strong><small>'+safeText(p.price_stars)+' ⭐ · '+(p.is_active?'Опубликован':'Скрыт')+'</small></div><button class="add" data-toggle-product="'+safeText(p.id)+'" data-active="'+(!p.is_active)+'">'+(p.is_active?'Скрыть':'Опубликовать')+'</button></div>').join(""):'<div class="cart-empty">Товаров пока нет</div>'}catch(e){$("#adminOpen").classList.add("hidden");console.log("Admin access unavailable:",e.message)}}
+$("#adminOpen").onclick=()=>$("#adminOverlay").classList.add("show");
+$("#adminClose").onclick=()=>$("#adminOverlay").classList.remove("show");
+$("#adminOverlay").addEventListener("click",e=>{if(e.target.id==="adminOverlay")$("#adminOverlay").classList.remove("show")});
+$("#pSave").onclick=async()=>{const btn=$("#pSave");btn.disabled=true;try{await adminCall({action:"save_product",product:{title:$("#pTitle").value,category_id:$("#pCategory").value,price_stars:Number($("#pPrice").value),description:$("#pDescription").value,is_active:$("#pActive").checked,delivery_mode:"manual"}});$("#pTitle").value="";$("#pPrice").value="";$("#pDescription").value="";$("#pActive").checked=false;toast("Товар сохранён");await loadAdmin()}catch(e){toast(e.message)}finally{btn.disabled=false}};
+$("#adminProducts").addEventListener("click",async e=>{const b=e.target.closest("[data-toggle-product]");if(!b)return;b.disabled=true;try{await adminCall({action:"set_product_active",id:b.dataset.toggleProduct,is_active:b.dataset.active==="true"});await loadAdmin()}catch(err){toast(err.message)}finally{b.disabled=false}});
+if(tg?.initData){loadAdmin()}
+
 render();renderCart();
 </script>
 </body></html>
