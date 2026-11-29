@@ -125,6 +125,12 @@ revoke all on public.categories, public.products, public.orders,
   public.order_items, public.payment_events, public.admin_users from anon, authenticated;
 grant select on public.categories, public.products to anon, authenticated;
 
+-- Trusted Edge Functions use the server-only service_role key.
+grant select, insert, update, delete on public.categories, public.products,
+  public.orders, public.order_items, public.payment_events, public.admin_users
+  to service_role;
+grant usage, select on all sequences in schema public to service_role;
+
 -- No client policies/grants for orders, payment events, or admin records.
 -- Edge Functions must validate Telegram initData and enforce admin allowlists
 -- before using service-role access. The service-role key is server-only.
