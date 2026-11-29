@@ -74,6 +74,7 @@ create table if not exists public.order_items (
 );
 
 create index if not exists order_items_order_id_idx on public.order_items (order_id);
+create index if not exists order_items_product_id_idx on public.order_items (product_id);
 
 create table if not exists public.payment_events (
   id uuid primary key default gen_random_uuid(),
