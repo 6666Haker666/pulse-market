@@ -15,25 +15,17 @@
 .owner-role-purple{
  display:inline-flex!important;align-items:center!important;justify-content:center!important;
  margin-left:6px!important;padding:5px 12px!important;border:1px solid #bd83ff!important;
- border-radius:999px!important;color:#f4e7ff!important;
- background:linear-gradient(120deg,#54208f,#7029ad,#54208f)!important;
- background-size:200% 100%!important;
+ border-radius:999px!important;color:#f4e7ff!important;background:#54208f!important;
  font-weight:900!important;letter-spacing:.5px!important;
  text-shadow:0 0 4px #fff,0 0 9px #d5a5ff;
- box-shadow:0 0 7px #b65cff66,inset 0 0 5px #d8b4fe33;
- transform:scale(1);
- animation:ownerBreathing 4.8s ease-in-out infinite!important;
- will-change:transform,box-shadow,background-position;
+ box-shadow:0 0 8px #b65cff66,inset 0 0 6px #d8b4fe33;
+ animation:ownerSoftGlow 7s cubic-bezier(.45,0,.55,1) infinite!important;
 }
-@keyframes ownerBreathing{
- 0%,100%{transform:scale(1);background-position:0% 50%;box-shadow:0 0 5px #b65cff55,0 0 10px #9333ea33,inset 0 0 5px #d8b4fe22;text-shadow:0 0 3px #d8b4fe}
- 25%{transform:scale(1.012);background-position:35% 50%;box-shadow:0 0 9px #b65cff88,0 0 17px #9333ea55,inset 0 0 7px #d8b4fe33;text-shadow:0 0 4px #fff,0 0 10px #d5a5ff}
- 50%{transform:scale(1.035);background-position:100% 50%;box-shadow:0 0 14px #c084fc,0 0 28px #9333eaaa,0 0 38px #7e22ce55,inset 0 0 11px #d8b4fe66;text-shadow:0 0 6px #fff,0 0 16px #e9c7ff,0 0 24px #a855f7}
- 75%{transform:scale(1.012);background-position:65% 50%;box-shadow:0 0 9px #b65cff88,0 0 17px #9333ea55,inset 0 0 7px #d8b4fe33;text-shadow:0 0 4px #fff,0 0 10px #d5a5ff}
+@keyframes ownerSoftGlow{
+ 0%,100%{box-shadow:0 0 7px #b65cff55,inset 0 0 5px #d8b4fe22}
+ 50%{box-shadow:0 0 11px #b65cff99,0 0 19px #9333ea66,inset 0 0 8px #d8b4fe44}
 }
 @media(prefers-reduced-motion:reduce){.owner-role-purple{animation:none!important}}
-
-
 </style>
 </head>
 <body>
