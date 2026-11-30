@@ -164,7 +164,13 @@ function renderPaymentIssues(){
   const order=issue.order||{};
   const dt=issue.received_at?new Date(issue.received_at).toLocaleString(currentLang==="ru"?"ru-RU":"en-US",{dateStyle:"short",timeStyle:"short"}):"—";
   const orderNo=order.order_number??"—", amount=order.total_stars??"—", status=order.status||issue.type;
-  return '<div class="admin-order"><div class="admin-order-top"><div class="admin-order-title">'+tr("Заказ №","Order #")+safeText(orderNo)+' · '+safeText(amount)+' ⭐</div><span class="admin-order-status '+safeText(status)+'">'+safeText(typeLabel[issue.type]||issue.type)+'</span></div><div class="admin-order-meta">'+tr("Тип события: ","Event type: ")+safeText(issue.type)+'<br>'+tr("Charge ID: ","Charge ID: ")+safeText(issue.charge_id||"—")+'<br>'+tr("Текущий статус: ","Current status: ")+safeText(status)+'<br>'+tr("Время: ","Time: ")+safeText(dt)+'</div></div>';
+  const itemsHtml=(order.order_items||[]).map(item=>'<div>'+safeText(item.product_title_snapshot||tr("Товар","Product"))+' × '+safeText(item.quantity)+' · '+safeText(item.line_total_stars??"—")+' ⭐</div>').join("");
+  const buyer=order.customer_name||order.telegram_username||"—";
+  const username=order.telegram_username?"@"+order.telegram_username:"—";
+  const gift=order.is_gift?tr("Да — получатель: ","Yes — recipient: ")+"@"+safeText(order.gift_recipient_username||"—"):tr("Нет","No");
+  const orderCreated=order.created_at?new Date(order.created_at).toLocaleString(currentLang==="ru"?"ru-RU":"en-US",{dateStyle:"short",timeStyle:"short"}):"—";
+  const paidAt=order.paid_at?new Date(order.paid_at).toLocaleString(currentLang==="ru"?"ru-RU":"en-US",{dateStyle:"short",timeStyle:"short"}):"—";
+  return '<div class="admin-order"><div class="admin-order-top"><div class="admin-order-title">'+tr("Заказ №","Order #")+safeText(orderNo)+' · '+safeText(amount)+' ⭐</div><span class="admin-order-status '+safeText(status)+'">'+safeText(typeLabel[issue.type]||issue.type)+'</span></div><div class="admin-order-meta">'+tr("Тип события: ","Event type: ")+safeText(issue.type)+'<br>'+tr("Charge ID: ","Charge ID: ")+safeText(issue.charge_id||"—")+'<br>'+tr("Текущий статус: ","Current status: ")+safeText(status)+'<br>'+tr("Время события: ","Event time: ")+safeText(dt)+'</div><details style="margin-top:8px;color:#ddd"><summary style="font-size:12px;font-weight:800;cursor:pointer">'+tr("Подробности заказа","Order details")+'</summary><div class="admin-order-meta">'+tr("Покупатель: ","Buyer: ")+safeText(buyer)+'<br>'+tr("Telegram: ","Telegram: ")+safeText(username)+'<br>'+tr("Подарок: ","Gift: ")+gift+'<br>'+tr("Создан: ","Created: ")+safeText(orderCreated)+'<br>'+tr("Оплачен: ","Paid: ")+safeText(paidAt)+'</div>'+(itemsHtml?'<div class="admin-order-items">'+itemsHtml+'</div>':'')+'</details></div>';
  }).join(""):'<div class="cart-empty">'+tr("Проблемных платежей нет","No payment issues")+'</div>';
 }
 async function loadPaymentIssues(){
