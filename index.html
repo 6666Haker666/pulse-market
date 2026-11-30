@@ -187,7 +187,7 @@ $("#checkout").onclick=async()=>{const btn=$("#checkout");if(!tg?.initData){toas
 const ADMIN_API="https://fnmkgpiwzimohubkbnqw.supabase.co/functions/v1/admin-api";
 const PAYMENT_API="https://fnmkgpiwzimohubkbnqw.supabase.co/functions/v1/create-stars-invoice";
 const MARKET_API="https://fnmkgpiwzimohubkbnqw.supabase.co/functions/v1/market-api";
-let reviewStats={},customerSupportTickets=[],selectedCustomerTicketId=null,supportNewMode=false,reviewProductId=null,adminSupportTickets=[],selectedAdminTicketId=null;
+let reviewStats={},customerSupportTickets=[],selectedCustomerTicketId=null,supportNewMode=false,reviewProductId=null,adminSupportTickets=[],selectedAdminTicketId=null,adminReviewFilter="pending",adminReviewsCache=[];
 let adminData=null;
 async function adminCall(payload){const r=await fetch(ADMIN_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...payload,initData:tg?.initData||""})});const d=await r.json();if(!r.ok)throw new Error(d.error||"Ошибка доступа");return d}
 function safeText(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
@@ -315,7 +315,7 @@ async function openReviews(productId){
  try{
   const [r,e]=await Promise.all([marketCall({action:"reviews_list",product_id:productId}),marketCall({action:"my_review_orders",product_id:productId})]);
   $("#reviewsSummary").textContent=r.count?(r.average+" / 5 · "+r.count+" отзывов"):"Пока нет опубликованных отзывов";
-  $("#productReviews").innerHTML=r.reviews.length?r.reviews.map(x=>'<div class="review-card"><div class="review-stars">'+("★".repeat(x.rating))+'<span style="color:#555">'+("☆".repeat(5-x.rating))+'</span></div><b>'+safeText(x.buyer)+'</b><p style="font-size:12px;color:#ddd;white-space:pre-wrap">'+safeText(x.review_text||"")+'</p><div class="market-muted">'+localDate(x.created_at)+'</div></div>').join(""):'<div class="market-empty">Отзывов пока нет. Стань первым покупателем, кто поделится впечатлением.</div>';
+  $("#productReviews").innerHTML=r.reviews.length?r.reviews.map(x=>'<div class="review-card"><div class="review-stars">'+("★".repeat(x.rating))+'<span style="color:#555">'+("☆".repeat(5-x.rating))+'</span></div><b>'+safeText(x.buyer)+'</b><div class="market-muted" style="color:#9fe0ad;margin-top:3px">✓ Покупка подтверждена</div><p style="font-size:12px;color:#ddd;white-space:pre-wrap">'+safeText(x.review_text||"")+'</p><div class="market-muted">'+localDate(x.created_at)+'</div></div>').join(""):'<div class="market-empty">Отзывов пока нет. Стань первым покупателем, кто поделится впечатлением.</div>';
   if(e.orders?.length){$("#reviewEligibility").textContent=e.existing?"Ты уже оставлял отзыв. Его можно изменить; после изменения он снова попадёт на модерацию.":"Отзыв доступен после завершённой покупки этого товара.";$("#reviewForm").classList.remove("hidden");$("#reviewOrder").innerHTML=e.orders.map(o=>'<option value="'+safeText(o.id)+'">Заказ №'+safeText(o.order_number)+'</option>').join("");if(e.existing){$("#reviewRating").value=String(e.existing.rating);$("#reviewText").value=e.existing.review_text||"";}}
   else $("#reviewEligibility").textContent="Оставить отзыв можно после того, как заказ с этим товаром будет отмечен как выполненный.";
  }catch(err){$("#reviewsSummary").textContent="Не удалось загрузить";$("#productReviews").innerHTML='<div class="market-empty">'+safeText(err.message)+'</div>';$("#reviewEligibility").textContent="Отзывы доступны только при открытии магазина через Telegram."}
@@ -377,7 +377,18 @@ function renderAdminSupport(){
 }
 async function loadAdminReviews(){
  const host=$("#adminReviews");host.innerHTML='<div class="market-empty">Загрузка…</div>';
- try{const d=await marketCall({action:"admin_reviews_list"});const rows=d.reviews||[];host.innerHTML=rows.length?rows.map(r=>'<div class="market-row"><div class="review-stars">'+("★".repeat(r.rating))+'<span style="color:#555">'+("☆".repeat(5-r.rating))+'</span></div><b>'+safeText(r.products?.title||"Удалённый товар")+'</b><div class="market-muted">Покупатель: '+safeText(r.market_customers?.telegram_username?"@"+r.market_customers.telegram_username:(r.market_customers?.first_name||r.telegram_user_id))+' · '+localDate(r.created_at)+'<br>Статус: '+safeText(r.status)+'</div><p style="white-space:pre-wrap;font-size:12px">'+safeText(r.review_text||"Без комментария")+'</p><div class="market-actions"><button class="add" data-review-status="published" data-review-id="'+safeText(r.id)+'" style="background:#27613b">Опубликовать</button><button class="add" data-review-status="hidden" data-review-id="'+safeText(r.id)+'" style="background:#8d2020">Скрыть</button></div></div>').join(""):'<div class="market-empty">Отзывов пока нет.</div>'}catch(e){host.innerHTML='<div class="market-empty">'+safeText(e.message)+'</div>'}
+ try{
+  const d=await marketCall({action:"admin_reviews_list"});adminReviewsCache=d.reviews||[];
+  renderAdminReviewsList();
+ }catch(e){host.innerHTML='<div class="market-empty">'+safeText(e.message)+'</div>'}
+}
+function renderAdminReviewsList(){
+ const host=$("#adminReviews");const counts={pending:0,published:0,hidden:0};
+ for(const r of adminReviewsCache)if(counts[r.status]!==undefined)counts[r.status]++;
+ const filters=[["pending","На проверке"],["published","Опубликованы"],["hidden","Скрыты"],["all","Все"]];
+ const visible=adminReviewFilter==="all"?adminReviewsCache:adminReviewsCache.filter(r=>r.status===adminReviewFilter);
+ host.innerHTML='<div class="market-actions" style="flex-wrap:wrap;margin-bottom:12px">'+filters.map(([v,label])=>'<button type="button" class="market-back" data-review-filter="'+v+'" style="'+(adminReviewFilter===v?'border-color:#ed2929;color:#fff;background:#351717':'')+'">'+label+' · '+(v==="all"?adminReviewsCache.length:(counts[v]||0))+'</button>').join("")+'</div>'+
+ (visible.length?visible.map(r=>'<div class="market-row"><div class="review-stars">'+("★".repeat(r.rating))+'<span style="color:#555">'+("☆".repeat(5-r.rating))+'</span></div><b>'+safeText(r.products?.title||"Удалённый товар")+'</b><div class="market-muted">Покупатель: '+safeText(r.market_customers?.telegram_username?"@"+r.market_customers.telegram_username:(r.market_customers?.first_name||r.telegram_user_id))+' · '+localDate(r.created_at)+'<br>Статус: '+safeText(({pending:"На проверке",published:"Опубликован",hidden:"Скрыт"})[r.status]||r.status)+'</div><p style="white-space:pre-wrap;font-size:12px">'+safeText(r.review_text||"Без комментария")+'</p><div class="market-actions">'+(r.status!=="published"?'<button class="add" data-review-status="published" data-review-id="'+safeText(r.id)+'" style="background:#27613b">Опубликовать</button>':'')+(r.status!=="hidden"?'<button class="add" data-review-status="hidden" data-review-id="'+safeText(r.id)+'" style="background:#8d2020">Скрыть</button>':'')+'</div></div>').join(""):'<div class="market-empty">'+(adminReviewFilter==="pending"?"Новых отзывов на проверке нет.":"В этой категории отзывов пока нет.")+'</div>');
 }
 $("#adminNav").addEventListener("click",async e=>{
  const b=e.target.closest("[data-admin-view]");if(!b)return;const view=b.dataset.adminView;showAdminView(view);
@@ -391,7 +402,7 @@ $("#adminSupport").addEventListener("click",async e=>{
  const del=e.target.closest("[data-delete-ticket]");if(del){if(!await confirmMarket("Удалить всю переписку? Это действие необратимо."))return;try{await marketCall({action:"admin_support_delete",ticket_id:del.dataset.deleteTicket});selectedAdminTicketId=null;await loadAdminSupport();toast("Переписка удалена")}catch(err){toast(err.message)}}
 });
 $("#adminSupport").addEventListener("submit",async e=>{if(e.target.id!=="adminSupportReply")return;e.preventDefault();const btn=e.target.querySelector("button");btn.disabled=true;try{await marketCall({action:"admin_support_reply",ticket_id:selectedAdminTicketId,message:$("#adminSupportMessage").value});await loadAdminSupport();toast("Ответ отправлен")}catch(err){toast(err.message)}finally{btn.disabled=false}});
-$("#adminReviews").addEventListener("click",async e=>{const b=e.target.closest("[data-review-id]");if(!b)return;b.disabled=true;try{await marketCall({action:"admin_review_moderate",review_id:b.dataset.reviewId,status:b.dataset.reviewStatus});await loadAdminReviews();await loadReviewStats();toast("Статус отзыва изменён")}catch(err){toast(err.message)}finally{b.disabled=false}});
+$("#adminReviews").addEventListener("click",async e=>{const filter=e.target.closest("[data-review-filter]");if(filter){adminReviewFilter=filter.dataset.reviewFilter;renderAdminReviewsList();return}const b=e.target.closest("[data-review-id]");if(!b)return;b.disabled=true;try{await marketCall({action:"admin_review_moderate",review_id:b.dataset.reviewId,status:b.dataset.reviewStatus});await loadAdminReviews();await loadReviewStats();toast("Статус отзыва изменён")}catch(err){toast(err.message)}finally{b.disabled=false}});
 
 if(tg?.initData){loadAdmin();marketCall({action:"track_visit"}).catch(e=>console.log("Customer tracking unavailable:",e.message));}
 
